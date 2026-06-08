@@ -46,6 +46,40 @@ Default listen address: `http://0.0.0.0:3100`
 - Health: `http://localhost:3100/health`
 - MCP: `http://localhost:3100/mcp`
 
+## Docker Deployment
+
+### Quick start (docker compose)
+
+```bash
+docker compose up -d --build
+docker compose logs -f litellm-admin-mcp
+curl -s http://localhost:3100/health
+```
+
+Optional `.env` beside `docker-compose.yml`:
+
+```bash
+LITELLM_BASE_URL=http://192.168.91.200:8888
+PORT=3100
+```
+
+> **Network note:** The container must reach LiteLLM at `LITELLM_BASE_URL`. From inside Docker, `127.0.0.1` points to the container itself — use the host LAN IP or `host.docker.internal` (Docker Desktop).
+
+### Build and run manually
+
+```bash
+docker build -t litellm-admin-mcp:latest .
+
+docker run -d \
+  --name litellm-admin-mcp \
+  -p 3100:3100 \
+  -e LITELLM_BASE_URL=http://192.168.91.200:8888 \
+  --restart unless-stopped \
+  litellm-admin-mcp:latest
+```
+
+Stop: `docker compose down` or `docker stop litellm-admin-mcp && docker rm litellm-admin-mcp`
+
 ## Environment Variables
 
 Copy `.env.example` and adjust as needed:
@@ -186,6 +220,8 @@ Integration tests are read-only (`user/list`, `key/list`). They are skipped unle
 ## Project Layout
 
 ```
+Dockerfile            # Multi-stage production image
+docker-compose.yml    # One-command deployment
 src/
   server.ts           # Hono app, /health, /mcp transport
   litellm-client.ts   # LiteLLM HTTP client with auth pass-through
