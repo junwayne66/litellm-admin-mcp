@@ -8,7 +8,7 @@ const keyListSchema = z.object({
   user_id: z.string().optional(),
   team_id: z.string().optional(),
   key_alias: z.string().optional(),
-  return_full_object: z.boolean().optional(),
+  return_full_object: z.boolean().optional().default(true),
 });
 
 const keyGenerateSchema = z.object({
@@ -38,9 +38,65 @@ const keyDeleteSchema = z.object({
   keys: z.array(z.string()).min(1),
 });
 
-const keyInfoSchema = z.object({
-  key: z.string(),
-});
+const keyInfoSchema = z
+  .object({
+    key: z.string().optional(),
+    key_alias: z.string().optional(),
+  })
+  .refine((data) => Boolean(data.key || data.key_alias), {
+    message: "key or key_alias is required",
+  });
+
+type KeyGenerateResponse = {
+  key?: string;
+  token?: string;
+  key_alias?: string | null;
+  key_name?: string;
+  [key: string]: unknown;
+};
+
+type KeyListItem = string | { token?: string; key_alias?: string | null };
+
+type KeyListResponse = {
+  keys?: KeyListItem[];
+  [key: string]: unknown;
+};
+
+function enrichKeyGenerateResponse(data: KeyGenerateResponse) {
+  return {
+    ...data,
+    virtual_key: data.key,
+    lookup_token: data.token,
+    notice:
+      "Save virtual_key now for end-user API calls (shown once). For later admin operations use lookup_token or key_alias with key_info/key_update/key_delete — key_list does not return full virtual_key.",
+  };
+}
+
+async function resolveKeyLookup(
+  client: LiteLLMClient,
+  authorization: string,
+  input: { key?: string; key_alias?: string },
+): Promise<string> {
+  if (input.key) {
+    return input.key;
+  }
+  const list = (await client.get("/key/list", authorization, {
+    key_alias: input.key_alias,
+    return_full_object: true,
+  })) as KeyListResponse;
+  const items = list.keys ?? [];
+  if (items.length === 0) {
+    throw new LiteLLMError(404, `Key not found for alias: ${input.key_alias}`, list);
+  }
+  const first = items[0];
+  if (typeof first === "string") {
+    return first;
+  }
+  if (first.token) {
+    return first.token;
+  }
+  throw new LiteLLMError(404, `Key not found for alias: ${input.key_alias}`, list);
+}
 
 type ToolResult = ReturnType<typeof ok> | ReturnType<typeof fail>;
 
@@ -81,7 +137,10 @@ export async function handleKeyGenerate(
   authorization: string,
   args: unknown,
 ): Promise<ToolResult> {
-  return runHandler(keyGenerateSchema, (parsed) => client.post("/key/generate", authorization, parsed), args);
+  return runHandler(keyGenerateSchema, async (parsed) => {
+    const data = (await client.post("/key/generate", authorization, parsed)) as KeyGenerateResponse;
+    return enrichKeyGenerateResponse(data);
+  }, args);
 }
 
 export async function handleKeyUpdate(
@@ -105,7 +164,10 @@ export async function handleKeyInfo(
   authorization: string,
   args: unknown,
 ): Promise<ToolResult> {
-  return runHandler(keyInfoSchema, (parsed) => client.get("/key/info", authorization, parsed), args);
+  return runHandler(keyInfoSchema, async (parsed) => {
+    const lookupKey = await resolveKeyLookup(client, authorization, parsed);
+    return client.get("/key/info", authorization, { key: lookupKey });
+  }, args);
 }
 
 export type KeyToolDefinition = {
@@ -118,13 +180,15 @@ export type KeyToolDefinition = {
 export const keyToolDefinitions: KeyToolDefinition[] = [
   {
     name: "litellm_key_list",
-    description: "List LiteLLM virtual keys with optional filters and pagination",
+    description:
+      "List LiteLLM virtual keys with metadata (alias, masked key_name, lookup token). Defaults to return_full_object=true so created keys remain discoverable.",
     inputSchema: keyListSchema,
     handler: handleKeyList,
   },
   {
     name: "litellm_key_generate",
-    description: "Generate a new LiteLLM virtual key",
+    description:
+      "Generate a new LiteLLM virtual key. Returns virtual_key (full sk-*, one-time) and lookup_token for future admin operations.",
     inputSchema: keyGenerateSchema,
     handler: handleKeyGenerate,
   },
@@ -142,7 +206,8 @@ export const keyToolDefinitions: KeyToolDefinition[] = [
   },
   {
     name: "litellm_key_info",
-    description: "Get LiteLLM virtual key details by key hash or alias",
+    description:
+      "Get LiteLLM virtual key details by lookup token, full sk-* key, or key_alias (alias is resolved via key/list)",
     inputSchema: keyInfoSchema,
     handler: handleKeyInfo,
   },
