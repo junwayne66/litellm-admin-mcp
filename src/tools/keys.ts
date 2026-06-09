@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { LiteLLMClient, LiteLLMError } from "../litellm-client.js";
+import { buildVirtualKeyOnboarding } from "../utils/onboarding.js";
 import { ok, fail } from "../utils/response.js";
 
 const keyListSchema = z.object({
@@ -63,12 +64,17 @@ type KeyListResponse = {
 };
 
 function enrichKeyGenerateResponse(data: KeyGenerateResponse) {
+  const virtualKey = data.key ?? "";
+  const models = Array.isArray(data.models) ? (data.models as string[]) : [];
+  const onboarding = virtualKey ? buildVirtualKeyOnboarding(virtualKey, models) : undefined;
+
   return {
     ...data,
     virtual_key: data.key,
     lookup_token: data.token,
+    onboarding,
     notice:
-      "Save virtual_key now for end-user API calls (shown once). For later admin operations use lookup_token or key_alias with key_info/key_update/key_delete — key_list does not return full virtual_key.",
+      "【重要】virtual_key 仅创建时返回一次，请通过 onboarding.message_zh 直接发给员工。后续管理请用 lookup_token 或 key_alias，key_list 不会返回完整 virtual_key。",
   };
 }
 
@@ -181,33 +187,35 @@ export const keyToolDefinitions: KeyToolDefinition[] = [
   {
     name: "litellm_key_list",
     description:
-      "List LiteLLM virtual keys with metadata (alias, masked key_name, lookup token). Defaults to return_full_object=true so created keys remain discoverable.",
+      "【内网/内部 API Key】查询公司内网 virtual key 列表（含 key_alias、脱敏 key_name、lookup_token）。适用于：管理员查全部 key、员工查自己的 key。关键词：api key列表、密钥列表、内部key",
     inputSchema: keyListSchema,
     handler: handleKeyList,
   },
   {
     name: "litellm_key_generate",
     description:
-      "Generate a new LiteLLM virtual key. Returns virtual_key (full sk-*, one-time) and lookup_token for future admin operations.",
+      "【内网/内部 API Key】为员工创建内网 LLM 访问密钥（飞书 bot 私聊开通场景）。返回 virtual_key（完整 sk-*，仅一次）及 onboarding 快速上手教程（BASE_URL、curl 测模型/推理）。关键词：申请api key、开通密钥、生成key、飞书bot、内网大模型",
     inputSchema: keyGenerateSchema,
     handler: handleKeyGenerate,
   },
   {
     name: "litellm_key_update",
-    description: "Update an existing LiteLLM virtual key",
+    description:
+      "【内网/内部 API Key】更新 virtual key 的模型权限、预算、限流等。关键词：修改api key、调整模型权限、密钥配置",
     inputSchema: keyUpdateSchema,
     handler: handleKeyUpdate,
   },
   {
     name: "litellm_key_delete",
-    description: "Delete one or more LiteLLM virtual keys",
+    description:
+      "【内网/内部 API Key】删除/吊销 virtual key。关键词：注销api key、删除密钥、停用key",
     inputSchema: keyDeleteSchema,
     handler: handleKeyDelete,
   },
   {
     name: "litellm_key_info",
     description:
-      "Get LiteLLM virtual key details by lookup token, full sk-* key, or key_alias (alias is resolved via key/list)",
+      "【内网/内部 API Key】查询 virtual key 详情与 token 用量 spend。支持 lookup_token、key_alias 或完整 sk-*。关键词：查密钥、key用量、api key详情",
     inputSchema: keyInfoSchema,
     handler: handleKeyInfo,
   },

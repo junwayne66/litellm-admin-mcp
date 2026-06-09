@@ -122,31 +122,36 @@ export type UserToolDefinition = {
 export const userToolDefinitions: UserToolDefinition[] = [
   {
     name: "litellm_user_list",
-    description: "List LiteLLM internal users with optional filters and pagination",
+    description:
+      "【内网/内部用户】管理员查询公司内网 LiteLLM 内部用户列表（分页、按角色/邮箱过滤）。关键词：员工账号、用户列表、内部用户管理（通常需 proxy_admin）",
     inputSchema: userListSchema,
     handler: handleUserList,
   },
   {
     name: "litellm_user_create",
-    description: "Create a new LiteLLM internal user",
+    description:
+      "【内网/内部用户】管理员创建内网 LiteLLM 内部用户并分配角色/预算/模型权限。关键词：开通账号、新增员工、内部用户",
     inputSchema: userCreateSchema,
     handler: handleUserCreate,
   },
   {
     name: "litellm_user_update",
-    description: "Update an existing LiteLLM internal user",
+    description:
+      "【内网/内部用户】更新内部用户角色、预算、可访问模型。关键词：修改用户权限、调整预算",
     inputSchema: userUpdateSchema,
     handler: handleUserUpdate,
   },
   {
     name: "litellm_user_delete",
-    description: "Delete one or more LiteLLM internal users",
+    description:
+      "【内网/内部用户】删除内网内部用户。关键词：注销账号、删除员工",
     inputSchema: userDeleteSchema,
     handler: handleUserDelete,
   },
   {
     name: "litellm_user_info",
-    description: "Get LiteLLM user details by user_id or user_email",
+    description:
+      "【内网/内部用户】查询内部用户详情、关联 key、累计 token/spend 用量。员工可查自己，管理员可查任意用户。关键词：我的账号、用户用量、内部用户信息",
     inputSchema: userInfoSchema,
     handler: handleUserInfo,
   },

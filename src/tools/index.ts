@@ -3,12 +3,14 @@ import { z } from "zod";
 import { LiteLLMClient } from "../litellm-client.js";
 import { toMcpText } from "../utils/response.js";
 import { keyToolDefinitions } from "./keys.js";
+import { modelToolDefinitions } from "./models.js";
 import { usageToolDefinitions } from "./usage.js";
 import { userToolDefinitions } from "./users.js";
 
 export const allToolDefinitions = [
   ...userToolDefinitions,
   ...keyToolDefinitions,
+  ...modelToolDefinitions,
   ...usageToolDefinitions,
 ];
 

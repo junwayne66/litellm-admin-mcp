@@ -14,6 +14,7 @@ describe("key tools", () => {
         key: "sk-new-key",
         token: "hash-token-123",
         key_alias: "my-key",
+        models: ["smart-router"],
       }),
     } as unknown as LiteLLMClient;
     const result = await handleKeyGenerate(client, "Bearer sk-x", {
@@ -33,6 +34,10 @@ describe("key tools", () => {
         key_alias: "my-key",
       });
       expect(result.data).toHaveProperty("notice");
+      expect(result.data).toHaveProperty("onboarding");
+      if ("onboarding" in result.data && result.data.onboarding) {
+        expect(result.data.onboarding.message_zh).toContain("API_KEY: sk-new-key");
+      }
     }
   });
 
